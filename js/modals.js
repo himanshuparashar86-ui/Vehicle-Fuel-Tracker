@@ -2,8 +2,8 @@
  * Fuel & Card Tracker — Modal Forms & Confirmations
  */
 import {
-  VEHICLE_COLORS, VEHICLE_TYPES, FUEL_TYPES, EXPENSE_CATEGORIES, DOCUMENT_TYPES,
-  REMINDER_TYPES, safeHtml, fmtMoney, todayISO, uid, cycleBounds,
+  REWARD_RULES, VEHICLE_COLORS, VEHICLE_TYPES, FUEL_TYPES, EXPENSE_CATEGORIES, DOCUMENT_TYPES,
+  REMINDER_TYPES, safeHtml, fmtMoney, todayISO, uid, cycleBounds, pointsWalletStats,
 } from './domain.js';
 import {
   saveFuelRefillAtomic, deleteFuelRefillAtomic, saveCardTransactionAtomic,
@@ -92,6 +92,7 @@ export function createModalController({ getState, refresh, toast }) {
       paymentMethod: prefill.paymentMethod || (cards.length ? 'credit_card' : 'upi'),
       cardId: prefill.cardId || cards[0]?.id || '',
       cardPaymentMode: prefill.cardPaymentMode || 'POS',
+      pointsRedeemed: prefill.pointsRedeemed || '',
       notes: '',
       receiptId: null,
     };
@@ -99,10 +100,13 @@ export function createModalController({ getState, refresh, toast }) {
     const selVeh = vehicles.find(v => v.id === r.vehicleId) || vehicles[0];
     const isDual = selVeh.fuelType === 'Petrol + CNG' || Boolean(selVeh.secondFuel);
     const defaultFuel = r.fuelSubtype || (selVeh.fuelType === 'Diesel' ? 'Diesel' : selVeh.fuelType === 'CNG' ? 'CNG' : 'Petrol');
+    const modalHeading = prefill.title || (existing
+      ? (existing.paymentMethod === 'reward_points' ? 'Edit points redemption fill-up' : 'Edit fuel refill')
+      : (r.paymentMethod === 'reward_points' ? '🎁 Redeem points for fuel' : 'Add fuel refill'));
 
     openSheet(`
       <div class="sheet-head">
-        <h2>${existing ? 'Edit fuel refill' : 'Add fuel refill'}</h2>
+        <h2>${safeHtml(modalHeading)}</h2>
         <button class="btn secondary small" data-close>${safeHtml(t('close'))}</button>
       </div>
       <form id="refillForm">
@@ -120,16 +124,11 @@ export function createModalController({ getState, refresh, toast }) {
           </div>
           <div class="field"><label>Date</label><input id="rfDate" type="date" required value="${safeHtml(r.date)}"></div>
           <div class="field"><label>Time (optional)</label><input id="rfTime" type="time" value="${safeHtml(r.time || '')}"></div>
-          <div class="field"><label>Total amount (₹)</label><input id="rfAmount" type="number" step="0.01" min="1" required inputmode="decimal" value="${safeHtml(r.totalAmount ?? '')}"></div>
-          <div class="field"><label id="rfQtyLabel">Quantity (${defaultFuel === 'CNG' ? 'kg' : 'L'})</label><input id="rfLitres" type="number" step="0.001" min="0" inputmode="decimal" value="${safeHtml(r.litres ?? '')}" placeholder="Optional for quick entry"></div>
-          <div class="field"><label>Price per unit (₹)</label><input id="rfPrice" type="number" step="0.01" min="0" inputmode="decimal" value="${safeHtml(r.pricePerLitre ?? '')}" placeholder="Auto-calculated"></div>
-          <div class="field"><label>Odometer (km)</label><input id="rfOdo" type="number" step="0.1" min="0" inputmode="decimal" value="${safeHtml(r.odometer ?? '')}" placeholder="Current reading"></div>
-          <div class="field"><label>Fuel station</label><input id="rfStation" value="${safeHtml(r.station || '')}" placeholder="BPCL, IndianOil, HP..."></div>
-          <div class="field"><label>Location (optional)</label><input id="rfLoc" value="${safeHtml(r.location || '')}" placeholder="City / highway"></div>
           <div class="field">
             <label>Payment method</label>
             <select id="rfPay">
               <option value="credit_card" ${r.paymentMethod === 'credit_card' ? 'selected' : ''}>Credit card (auto-links txn)</option>
+              <option value="reward_points" ${r.paymentMethod === 'reward_points' ? 'selected' : ''}>🎁 Reward points (redeem for fuel)</option>
               <option value="upi" ${r.paymentMethod === 'upi' ? 'selected' : ''}>UPI</option>
               <option value="cash" ${r.paymentMethod === 'cash' ? 'selected' : ''}>Cash</option>
               <option value="debit_card" ${r.paymentMethod === 'debit_card' ? 'selected' : ''}>Debit card</option>
@@ -137,9 +136,20 @@ export function createModalController({ getState, refresh, toast }) {
             </select>
           </div>
           <div class="field" id="rfCardWrap">
-            <label>Credit card</label>
+            <label id="rfCardLabel">Credit card</label>
             <select id="rfCard">${cards.map(c => `<option value="${safeHtml(c.id)}" ${c.id === r.cardId ? 'selected' : ''}>${safeHtml(c.name)}</option>`).join('')}</select>
           </div>
+          <div class="field hidden" id="rfPtsWrap">
+            <label>Points redeemed</label>
+            <input id="rfPts" type="number" min="1" step="1" inputmode="numeric" value="${safeHtml(r.pointsRedeemed || '')}" placeholder="e.g. 500">
+            <div class="hint-inline" id="rfPtsAvail"></div>
+          </div>
+          <div class="field"><label id="rfAmtLabel">Total amount (₹)</label><input id="rfAmount" type="number" step="0.01" min="1" required inputmode="decimal" value="${safeHtml(r.totalAmount ?? '')}"></div>
+          <div class="field"><label id="rfQtyLabel">Quantity (${defaultFuel === 'CNG' ? 'kg' : 'L'})</label><input id="rfLitres" type="number" step="0.001" min="0" inputmode="decimal" value="${safeHtml(r.litres ?? '')}" placeholder="Optional for quick entry"></div>
+          <div class="field"><label>Price per unit (₹)</label><input id="rfPrice" type="number" step="0.01" min="0" inputmode="decimal" value="${safeHtml(r.pricePerLitre ?? '')}" placeholder="Auto-calculated"></div>
+          <div class="field"><label>Odometer (km)</label><input id="rfOdo" type="number" step="0.1" min="0" inputmode="decimal" value="${safeHtml(r.odometer ?? '')}" placeholder="Current reading"></div>
+          <div class="field"><label>Fuel station</label><input id="rfStation" value="${safeHtml(r.station || '')}" placeholder="BPCL, IndianOil, HP..."></div>
+          <div class="field"><label>Location (optional)</label><input id="rfLoc" value="${safeHtml(r.location || '')}" placeholder="City / highway"></div>
           <div class="field field-span-2" id="rfModeWrap">
             <label>Card payment mode (for SBI BPCL Octane rewards)</label>
             <select id="rfMode">
@@ -159,7 +169,7 @@ export function createModalController({ getState, refresh, toast }) {
           <div class="field field-span-2"><label>Receipt photo (optional, compressed locally)</label><input id="rfReceipt" type="file" accept="image/*" capture="environment"></div>
         </div>
         <div id="rfHint" class="hint hidden"></div>
-        <button class="btn full" type="submit" style="margin-top:10px">${existing ? 'Update refill' : 'Save refill'}</button>
+        <button class="btn full" id="rfSubmitBtn" type="submit" style="margin-top:10px">${existing ? 'Update refill' : (r.paymentMethod === 'reward_points' ? 'Redeem & save refill' : 'Save refill')}</button>
       </form>
     `);
 
@@ -167,20 +177,49 @@ export function createModalController({ getState, refresh, toast }) {
     const qtyEl = sheet.querySelector('#rfLitres');
     const pplEl = sheet.querySelector('#rfPrice');
     const payEl = sheet.querySelector('#rfPay');
+    const cardEl = sheet.querySelector('#rfCard');
     const cardWrap = sheet.querySelector('#rfCardWrap');
+    const cardLabel = sheet.querySelector('#rfCardLabel');
+    const ptsWrap = sheet.querySelector('#rfPtsWrap');
+    const ptsEl = sheet.querySelector('#rfPts');
+    const ptsAvailEl = sheet.querySelector('#rfPtsAvail');
+    const amtLabel = sheet.querySelector('#rfAmtLabel');
     const modeWrap = sheet.querySelector('#rfModeWrap');
     const hintEl = sheet.querySelector('#rfHint');
     const vehEl = sheet.querySelector('#rfVeh');
     const dualWrap = sheet.querySelector('#rfFuelTypeWrap');
     const subEl = sheet.querySelector('#rfFuelSubtype');
     const qtyLabel = sheet.querySelector('#rfQtyLabel');
+    const submitBtn = sheet.querySelector('#rfSubmitBtn');
+
+    function getAvailForSelectedCard() {
+      const card = st.creditCards.find(c => c.id === cardEl.value);
+      if (!card) return 0;
+      const w = pointsWalletStats(st.cardTransactions, st.rewardRedemptions, card);
+      const restore = (existing && existing.paymentMethod === 'reward_points' && existing.cardId === card.id)
+        ? (Number(existing.pointsRedeemed) || 0) : 0;
+      return w.balance + restore;
+    }
 
     function syncPay() {
       const isCard = payEl.value === 'credit_card';
-      cardWrap.classList.toggle('hidden', !isCard);
+      const isPts = payEl.value === 'reward_points';
+      cardWrap.classList.toggle('hidden', !isCard && !isPts);
+      cardLabel.textContent = isPts ? 'Redeem from card' : 'Credit card';
       modeWrap.classList.toggle('hidden', !isCard);
+      ptsWrap.classList.toggle('hidden', !isPts);
+      amtLabel.textContent = isPts ? 'Fuel value (₹, auto from pts)' : 'Total amount (₹)';
+      if (!existing) submitBtn.textContent = isPts ? 'Redeem & save refill' : 'Save refill';
+      ptsEl.required = isPts;
+
       const amt = Number(amtEl.value) || 0;
-      if (isCard && amt > 4000) {
+      if (isPts) {
+        const avail = getAvailForSelectedCard();
+        const card = st.creditCards.find(c => c.id === cardEl.value);
+        ptsAvailEl.textContent = `Available: ${avail.toLocaleString('en-IN')} pts (≈ ${fmtMoney(avail * REWARD_RULES.pointValue, 2)})`;
+        hintEl.className = 'hint';
+        hintEl.textContent = `Deducts points from ${card?.name || 'selected card'} and logs this fuel in Fuel Log for mileage — adds ₹0 to your card bill and earns no new points.`;
+      } else if (isCard && amt > 4000) {
         hintEl.className = 'hint warn';
         hintEl.textContent = 'Alert: exceeds the ₹4,000 per-transaction BPCL surcharge-waiver cap.';
       } else if (isCard) {
@@ -197,10 +236,24 @@ export function createModalController({ getState, refresh, toast }) {
       const unit = dual ? (subEl.value === 'CNG' ? 'kg' : 'L') : (v?.fuelType === 'CNG' ? 'kg' : 'L');
       qtyLabel.textContent = `Quantity (${unit})`;
     }
-    amtEl.addEventListener('input', () => {
+    function recalcFuelMath() {
       const a = Number(amtEl.value), q = Number(qtyEl.value), p = Number(pplEl.value);
       if (a > 0 && q > 0) pplEl.value = (a / q).toFixed(2);
       else if (a > 0 && p > 0 && !qtyEl.value) qtyEl.value = (a / p).toFixed(3);
+    }
+
+    ptsEl.addEventListener('input', () => {
+      const pts = Math.floor(Number(ptsEl.value) || 0);
+      if (pts > 0) {
+        amtEl.value = (pts * REWARD_RULES.pointValue).toFixed(2);
+        recalcFuelMath();
+      }
+    });
+    amtEl.addEventListener('input', () => {
+      if (payEl.value === 'reward_points' && !ptsEl.value && Number(amtEl.value) > 0) {
+        ptsEl.value = Math.round(Number(amtEl.value) / REWARD_RULES.pointValue);
+      }
+      recalcFuelMath();
       syncPay();
     });
     qtyEl.addEventListener('input', () => {
@@ -212,6 +265,7 @@ export function createModalController({ getState, refresh, toast }) {
       if (a > 0 && p > 0) qtyEl.value = (a / p).toFixed(3);
     });
     payEl.addEventListener('change', syncPay);
+    cardEl.addEventListener('change', syncPay);
     vehEl.addEventListener('change', syncVehicleFuel);
     subEl.addEventListener('change', syncVehicleFuel);
     syncPay();
@@ -219,6 +273,13 @@ export function createModalController({ getState, refresh, toast }) {
 
     sheet.querySelector('#refillForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const isPts = payEl.value === 'reward_points';
+      const ptsVal = isPts ? Math.floor(Number(ptsEl.value) || 0) : 0;
+      if (isPts) {
+        const avail = getAvailForSelectedCard();
+        if (ptsVal < 1) { toast('Enter valid redeemed points'); return; }
+        if (ptsVal > avail) { toast(`Only ${avail.toLocaleString('en-IN')} points available on this card`); return; }
+      }
       const v = vehicles.find(x => x.id === vehEl.value);
       const dual = v && (v.fuelType === 'Petrol + CNG' || Boolean(v.secondFuel));
       const fuelSubtype = dual ? subEl.value : (v?.fuelType === 'Diesel' ? 'Diesel' : v?.fuelType === 'CNG' ? 'CNG' : 'Petrol');
@@ -245,14 +306,15 @@ export function createModalController({ getState, refresh, toast }) {
         station: sheet.querySelector('#rfStation').value.trim(),
         location: sheet.querySelector('#rfLoc').value.trim(),
         paymentMethod: payEl.value,
-        cardId: payEl.value === 'credit_card' ? sheet.querySelector('#rfCard').value : null,
+        cardId: (payEl.value === 'credit_card' || isPts) ? cardEl.value : null,
         cardPaymentMode: payEl.value === 'credit_card' ? sheet.querySelector('#rfMode').value : null,
+        pointsRedeemed: isPts ? ptsVal : 0,
         notes: sheet.querySelector('#rfNotes').value.trim(),
         receiptId,
       });
       close();
       await refresh();
-      toast(existing ? 'Refill updated' : 'Refill saved');
+      toast(existing ? 'Refill updated' : (isPts ? `Redeemed ${ptsVal.toLocaleString('en-IN')} pts & logged refill` : 'Refill saved'));
     });
   }
 

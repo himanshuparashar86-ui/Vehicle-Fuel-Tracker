@@ -202,16 +202,18 @@ export async function ensureDefaults() {
 // ── Atomic Single-Source-of-Truth Refill <-> Card Transaction Operations ────
 
 /**
- * Saves a fuel refill and keeps its linked credit-card transaction in strict 1:1 sync.
+ * Saves a fuel refill and keeps its linked credit-card transaction OR reward-points redemption in strict 1:1 sync.
  * - Credit card payment => creates/updates EXACTLY ONE linked cardTransaction.
- * - Cash / UPI / Debit / Other => creates ZERO cardTransactions (and removes old link if switched away).
+ * - Reward points redemption => creates/updates EXACTLY ONE linked rewardRedemption and ZERO cardTransactions.
+ * - Cash / UPI / Debit / Other => creates ZERO cardTransactions and ZERO redemptions.
  */
 export async function saveFuelRefillAtomic(refillInput) {
   const db = await openDB();
   const now = new Date().toISOString();
-  const tx = db.transaction(['fuelRefills', 'cardTransactions', 'vehicles', 'creditCards'], 'readwrite');
+  const tx = db.transaction(['fuelRefills', 'cardTransactions', 'rewardRedemptions', 'vehicles', 'creditCards'], 'readwrite');
   const refStore = tx.objectStore('fuelRefills');
   const cardTxnStore = tx.objectStore('cardTransactions');
+  const redStore = tx.objectStore('rewardRedemptions');
   const vehStore = tx.objectStore('vehicles');
   const cardStore = tx.objectStore('creditCards');
 
@@ -226,7 +228,10 @@ export async function saveFuelRefillAtomic(refillInput) {
   const odometer = refillInput.odometer === '' || refillInput.odometer == null ? null : Number(refillInput.odometer);
 
   const isCard = refillInput.paymentMethod === 'credit_card' && Boolean(refillInput.cardId);
+  const isPoints = refillInput.paymentMethod === 'reward_points' && Boolean(refillInput.cardId);
+  const pointsRedeemed = isPoints ? Math.max(0, Math.floor(Number(refillInput.pointsRedeemed) || 0)) : 0;
   let linkedCardTxnId = existing?.linkedCardTxnId || refillInput.linkedCardTxnId || null;
+  let linkedRedemptionId = existing?.linkedRedemptionId || refillInput.linkedRedemptionId || null;
 
   if (isCard) {
     const card = await reqPromise(cardStore.get(refillInput.cardId));
@@ -263,6 +268,31 @@ export async function saveFuelRefillAtomic(refillInput) {
     linkedCardTxnId = null;
   }
 
+  if (isPoints && pointsRedeemed > 0) {
+    if (!linkedRedemptionId) linkedRedemptionId = uid('red');
+    const existingRed = await reqPromise(redStore.get(linkedRedemptionId));
+    redStore.put({
+      ...(existingRed || {}),
+      id: linkedRedemptionId,
+      cardId: refillInput.cardId,
+      points: pointsRedeemed,
+      date: refillInput.date,
+      value: totalAmount,
+      vehicleId: refillInput.vehicleId,
+      station: refillInput.station || 'BPCL',
+      notes: refillInput.notes || '',
+      linkedFuelRefillId: id,
+      createdAt: existingRed?.createdAt || now,
+      updatedAt: now,
+    });
+  } else if (linkedRedemptionId) {
+    const oldRed = await reqPromise(redStore.get(linkedRedemptionId));
+    if (oldRed && oldRed.linkedFuelRefillId === id) {
+      redStore.delete(linkedRedemptionId);
+    }
+    linkedRedemptionId = null;
+  }
+
   const refill = {
     ...(existing || {}),
     id,
@@ -281,9 +311,11 @@ export async function saveFuelRefillAtomic(refillInput) {
     station: refillInput.station || '',
     location: refillInput.location || '',
     paymentMethod: refillInput.paymentMethod || 'cash',
-    cardId: isCard ? refillInput.cardId : null,
+    cardId: (isCard || isPoints) ? refillInput.cardId : null,
     cardPaymentMode: isCard ? (refillInput.cardPaymentMode || 'POS') : null,
+    pointsRedeemed: isPoints ? pointsRedeemed : 0,
     linkedCardTxnId,
+    linkedRedemptionId,
     notes: refillInput.notes || '',
     receiptId: refillInput.receiptId !== undefined ? refillInput.receiptId : (existing?.receiptId || null),
     source: existing?.source || refillInput.source || 'manual',
@@ -304,14 +336,15 @@ export async function saveFuelRefillAtomic(refillInput) {
 }
 
 /**
- * Deletes a fuel refill. Only deletes its specifically linked card transaction if opted in;
- * NEVER touches unrelated card transactions.
+ * Deletes a fuel refill. Only deletes its specifically linked card transaction or
+ * reward redemption if opted in; NEVER touches unrelated records.
  */
-export async function deleteFuelRefillAtomic(refillId, { deleteLinkedCardTxn = true } = {}) {
+export async function deleteFuelRefillAtomic(refillId, { deleteLinkedCardTxn = true, deleteLinkedRedemption = true } = {}) {
   const db = await openDB();
-  const tx = db.transaction(['fuelRefills', 'cardTransactions', 'receipts'], 'readwrite');
+  const tx = db.transaction(['fuelRefills', 'cardTransactions', 'rewardRedemptions', 'receipts'], 'readwrite');
   const refStore = tx.objectStore('fuelRefills');
   const cardTxnStore = tx.objectStore('cardTransactions');
+  const redStore = tx.objectStore('rewardRedemptions');
   const rcptStore = tx.objectStore('receipts');
 
   const refill = await reqPromise(refStore.get(refillId));
@@ -323,14 +356,52 @@ export async function deleteFuelRefillAtomic(refillId, { deleteLinkedCardTxn = t
       if (deleteLinkedCardTxn) {
         cardTxnStore.delete(linked.id);
       } else {
-        // Keep card txn as unlinked fuel/card entry
         linked.linkedFuelRefillId = null;
         cardTxnStore.put(linked);
       }
     }
   }
+  if (refill.linkedRedemptionId) {
+    const linkedRed = await reqPromise(redStore.get(refill.linkedRedemptionId));
+    if (linkedRed && linkedRed.linkedFuelRefillId === refillId) {
+      if (deleteLinkedRedemption) {
+        redStore.delete(linkedRed.id);
+      } else {
+        linkedRed.linkedFuelRefillId = null;
+        redStore.put(linkedRed);
+      }
+    }
+  }
   if (refill.receiptId) rcptStore.delete(refill.receiptId);
   refStore.delete(refillId);
+  await txDone(tx);
+}
+
+/**
+ * Deletes a reward-points redemption and optionally deletes its linked Fuel Log refill.
+ */
+export async function deleteRedemptionAtomic(redemptionId, { deleteLinkedRefill = true } = {}) {
+  const db = await openDB();
+  const tx = db.transaction(['rewardRedemptions', 'fuelRefills', 'receipts'], 'readwrite');
+  const redStore = tx.objectStore('rewardRedemptions');
+  const refStore = tx.objectStore('fuelRefills');
+  const rcptStore = tx.objectStore('receipts');
+
+  const red = await reqPromise(redStore.get(redemptionId));
+  if (!red) return;
+  if (red.linkedFuelRefillId) {
+    const ref = await reqPromise(refStore.get(red.linkedFuelRefillId));
+    if (ref && ref.linkedRedemptionId === redemptionId) {
+      if (deleteLinkedRefill) {
+        if (ref.receiptId) rcptStore.delete(ref.receiptId);
+        refStore.delete(ref.id);
+      } else {
+        ref.linkedRedemptionId = null;
+        refStore.put(ref);
+      }
+    }
+  }
+  redStore.delete(redemptionId);
   await txDone(tx);
 }
 

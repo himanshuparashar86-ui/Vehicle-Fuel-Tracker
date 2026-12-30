@@ -210,3 +210,31 @@ test('reminders & documents evaluation', () => {
   const dOk = evaluateDocument({ expiryDate: '2027-06-01' }, '2026-12-01');
   assert.equal(dOk.state, 'ok');
 });
+
+test('reward points redemption refill: deducts from card wallet & counts in mileage without inflating card bill', () => {
+  const [him, richa] = defaultCards();
+  const [fronx] = defaultVehicles();
+  const himWithOpening = { ...him, openingPoints: 2000 };
+  const richaWithOpening = { ...richa, openingPoints: 1000 };
+
+  const cardTxns = [
+    { id: 't1', cardId: him.id, date: '2026-12-15', amount: 4000, kind: 'fuel', station: 'BPCL', paymentMode: 'POS' },
+  ];
+  const redemptions = [
+    { id: 'red_1', cardId: him.id, points: 1000, date: '2026-12-20', value: 250, linkedFuelRefillId: 'ref_pts_1' },
+  ];
+
+  // Deducted from Himanshu ONLY, Richa untouched
+  assert.equal(pointsWalletStats(cardTxns, redemptions, himWithOpening).balance, 2000 + 1000 - 1000);
+  assert.equal(pointsWalletStats(cardTxns, redemptions, richaWithOpening).balance, 1000);
+  // Billing cycle spend only counts the ₹4,000 POS txn (NOT the ₹250 redemption!)
+  assert.equal(rewardStatsForCycle(cardTxns, him, '2026-12-12').totalSpend, 4000);
+
+  // Mileage counts the redeemed fuel accurately
+  const stats = computeVehicleStats([
+    { id: 'ref_1', vehicleId: fronx.id, date: '2026-12-15', odometer: 10000, litres: 40, totalAmount: 4000, isTankFull: true, paymentMethod: 'credit_card' },
+    { id: 'ref_pts_1', vehicleId: fronx.id, date: '2026-12-20', odometer: 10200, litres: 10, totalAmount: 1000, isTankFull: true, paymentMethod: 'reward_points', cardId: him.id, pointsRedeemed: 1000 },
+  ], fronx);
+  assert.equal(stats.avgMileage, 20); // 200 km / 10 L
+  assert.equal(stats.distance, 200);
+});

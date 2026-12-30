@@ -31,6 +31,7 @@ export const VEHICLE_TYPES = ['Car', 'Scooter', 'Bike', 'Other'];
 export const FUEL_TYPES = ['Petrol', 'Diesel', 'CNG', 'Petrol + CNG'];
 export const PAYMENT_METHODS = [
   { id: 'credit_card', labelKey: 'pay_credit_card' },
+  { id: 'reward_points', labelKey: 'pay_reward_points' },
   { id: 'upi', labelKey: 'pay_upi' },
   { id: 'cash', labelKey: 'pay_cash' },
   { id: 'debit_card', labelKey: 'pay_debit_card' },
