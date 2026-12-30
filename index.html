@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f1414" id="metaThemeColor">
+  <meta name="description" content="Fuel & Card Tracker — offline-first PWA combining vehicle fuel logs, mileage tracking, reminders, and SBI BPCL Octane credit-card billing cycles.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <title>Fuel &amp; Card Tracker</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar" aria-label="Primary navigation">
+    <div class="brand">
+      <img src="./icons/icon-192.png" alt="Fuel & Card Tracker">
+      <div class="brand-text">
+        <h1 data-i18n="app_name">Fuel &amp; Card Tracker</h1>
+        <p data-i18n="app_sub">Vehicles · Fuel · SBI Cards</p>
+      </div>
+    </div>
+    <button class="btn full" data-action="open-refill">＋ <span data-i18n="add_fuel">Add Fuel</span></button>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <button data-nav="dashboard" class="active"><span class="nav-ico">⌂</span><span data-i18n="nav_dashboard">Dashboard</span></button>
+      <button data-nav="vehicles"><span class="nav-ico">🚗</span><span data-i18n="nav_vehicles">Vehicles</span></button>
+      <button data-nav="fuel"><span class="nav-ico">⛽</span><span data-i18n="nav_fuel">Fuel Log</span></button>
+      <button data-nav="cards"><span class="nav-ico">💳</span><span data-i18n="nav_cards">Credit Cards</span></button>
+      <button data-nav="transactions"><span class="nav-ico">▤</span><span data-i18n="nav_transactions">Transactions</span></button>
+      <button data-nav="reports"><span class="nav-ico">▥</span><span data-i18n="nav_reports">Reports</span></button>
+      <button data-nav="reminders"><span class="nav-ico">🔔</span><span data-i18n="nav_reminders">Reminders</span></button>
+      <button data-nav="settings"><span class="nav-ico">⚙</span><span data-i18n="nav_settings">Settings</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="row">
+        <button class="btn secondary small" style="flex:1" id="sideThemeBtn" data-action="toggle-theme">☀ Light</button>
+        <button class="btn secondary small" style="flex:1" id="sideLangBtn" data-action="toggle-lang">हिं / EN</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icons/icon-192.png" alt="Fuel & Card Tracker">
+      <div class="brand-text">
+        <h1 data-i18n="app_name">Fuel &amp; Card Tracker</h1>
+        <p data-i18n="app_sub">Vehicles · Fuel · SBI Cards</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="networkStatus" class="status-dot">Checking…</span>
+      <button class="icon-btn" data-action="toggle-theme" title="Toggle theme" aria-label="Toggle theme" id="topThemeBtn">☀</button>
+      <button class="icon-btn" data-action="toggle-lang" title="Toggle language" aria-label="Toggle language" id="topLangBtn">अ</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-wrap">
+    <div id="globalBanners"></div>
+
+    <section id="view-dashboard" class="view active" aria-label="Dashboard"></section>
+    <section id="view-vehicles" class="view" aria-label="Vehicles"></section>
+    <section id="view-fuel" class="view" aria-label="Fuel Log"></section>
+    <section id="view-cards" class="view" aria-label="Credit Cards"></section>
+    <section id="view-transactions" class="view" aria-label="Transactions"></section>
+    <section id="view-reports" class="view" aria-label="Reports"></section>
+    <section id="view-reminders" class="view" aria-label="Reminders"></section>
+    <section id="view-settings" class="view" aria-label="Settings"></section>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation">
+    <button data-nav="dashboard" class="active"><span class="nav-ico">⌂</span><span data-i18n="nav_dashboard">Dashboard</span></button>
+    <button data-nav="fuel"><span class="nav-ico">⛽</span><span data-i18n="nav_fuel">Fuel</span></button>
+    <button data-nav="cards"><span class="nav-ico">💳</span><span data-i18n="nav_cards">Cards</span></button>
+    <button data-nav="vehicles"><span class="nav-ico">🚗</span><span data-i18n="nav_vehicles">Vehicles</span></button>
+    <button data-action="open-more"><span class="nav-ico">☰</span><span data-i18n="nav_more">More</span></button>
+  </nav>
+
+  <!-- Reusable Modal Container -->
+  <div id="modalOverlay" class="modal" role="dialog" aria-modal="true">
+    <div class="sheet" id="modalSheet"></div>
+  </div>
+
+  <input type="file" id="hiddenImportInput" class="hidden" accept=".json,.csv,application/json,text/csv">
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
