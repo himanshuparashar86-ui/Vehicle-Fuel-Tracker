@@ -4,7 +4,7 @@
 export const DICT = {
   en: {
     app_name: 'Fuel & Card Tracker',
-    app_sub: 'Vehicles · Fuel · SBI Cards · Offline',
+    app_sub: 'Vehicles · Fuel · Cards',
     online_ready: 'Online · offline ready',
     offline_mode: 'Offline mode',
     nav_dashboard: 'Dashboard',
@@ -85,7 +85,7 @@ export const DICT = {
   },
   hi: {
     app_name: 'फ़्यूल एंड कार्ड ट्रैकर',
-    app_sub: 'वाहन · ईंधन · SBI कार्ड · ऑफ़लाइन',
+    app_sub: 'वाहन · ईंधन · कार्ड',
     online_ready: 'ऑनलाइन · ऑफ़लाइन तैयार',
     offline_mode: 'ऑफ़लाइन मोड',
     nav_dashboard: 'डैशबोर्ड',
