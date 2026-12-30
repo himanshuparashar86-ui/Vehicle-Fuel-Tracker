@@ -10,8 +10,8 @@ import {
 } from './domain.js';
 import {
   openDB, ensureDefaults, loadSnapshot, saveSettings, putOne, deleteOne,
-  saveFuelRefillAtomic, deleteFuelRefillAtomic, deleteRedemptionAtomic,
-  deleteCardTransactionAtomic, deleteExpenseAtomic, compressAndSaveReceipt,
+  deleteFuelRefillAtomic, deleteRedemptionAtomic,
+  deleteCardTransactionAtomic, deleteExpenseAtomic,
   detectLegacyFuelTrackerDB, applyBulkWrite, resetAllData,
   saveWeeklyAutoSnapshot, getWeeklyAutoSnapshot,
 } from './db.js';
@@ -638,11 +638,9 @@ function renderCards() {
 
   const totalAvailPts = cards.reduce((s, c) => s + pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c).balance, 0);
   const redemptionsSorted = [...state.rewardRedemptions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const activeVehs = state.vehicles.filter(v => !v.archived);
-  const firstVeh = activeVehs[0] || state.vehicles[0];
-  const firstIsDual = firstVeh && (firstVeh.fuelType === 'Petrol + CNG' || Boolean(firstVeh.secondFuel));
 
   const rewardsHtml = `
+    <div class="hint" style="margin-bottom:12px">To redeem points for fuel, tap <b>＋ Add Fuel</b> and choose <b>Payment method → Reward points</b>, then select which card's points to use.</div>
     <div class="grid-2">
       ${cards.map(c => {
         const w = pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c);
@@ -665,45 +663,12 @@ function renderCards() {
           <div class="bar" style="margin:4px 0 8px"><i class="${ptPct >= 100 ? 'warn' : ''}" style="width:${ptPct}%"></i></div>
           <div class="sub">Surcharge waiver cap (${Math.round(surPct)}%)</div>
           <div class="bar" style="margin:4px 0 10px"><i style="width:${surPct}%;background:var(--amber)"></i></div>
-          <button class="btn full small" style="margin-bottom:10px" data-redeem-card="${safeHtml(c.id)}">🎁 Redeem points for fuel (${safeHtml(c.name)})</button>
           <div class="row" style="gap:8px;align-items:flex-end">
             <div class="field" style="flex:1;margin:0"><label>Opening points balance</label><input type="number" min="0" step="1" data-open-pts="${safeHtml(c.id)}" value="${w.opening}"></div>
             <button class="btn secondary small" data-save-open="${safeHtml(c.id)}" style="min-height:44px">Update</button>
           </div>
         </div>`;
       }).join('')}
-    </div>
-
-    <div class="panel">
-      <div class="sec-title" style="margin-top:0"><h3>Record points redeemed for fuel</h3><span class="sub">1 pt ≈ ₹0.25 · adds ₹0 to card bill</span></div>
-      <form id="redeemForm" class="form-grid" style="margin-top:8px">
-        <div class="field"><label>Redeem from credit card</label><select id="rdCard">${cards.map(c => `<option value="${safeHtml(c.id)}">${safeHtml(c.name)}</option>`).join('')}</select><div class="hint-inline" id="rdAvail"></div></div>
-        <div class="field"><label>Points redeemed</label><input id="rdPts" type="number" min="1" step="1" inputmode="numeric" required placeholder="e.g. 500"></div>
-        <div class="field"><label>Fuel value (₹, auto from pts)</label><input id="rdVal" type="number" min="0" step="0.25" placeholder="e.g. 125"></div>
-        <div class="field"><label>Date</label><input id="rdDate" type="date" required value="${todayISO()}"></div>
-        <div class="field field-span-2">
-          <label class="check-chip" style="width:100%"><input type="checkbox" id="rdLogFuel" checked><span>Also log fuel poured into vehicle (tracks litres, odometer &amp; mileage)</span></label>
-        </div>
-        <div class="field rd-fuel-opt"><label>Vehicle</label><select id="rdVeh">${activeVehs.map(v => `<option value="${safeHtml(v.id)}">${safeHtml(v.name)} (${safeHtml(v.fuelType)})</option>`).join('')}</select></div>
-        <div class="field rd-fuel-opt ${firstIsDual ? '' : 'hidden'}" id="rdFuelSubWrap"><label>Fuel</label><select id="rdFuelSub"><option value="Petrol">Petrol (L)</option><option value="CNG">CNG (kg)</option></select></div>
-        <div class="field rd-fuel-opt"><label>Time (optional)</label><input id="rdTime" type="time"></div>
-        <div class="field rd-fuel-opt"><label id="rdQtyLabel">Quantity (${firstVeh?.fuelType === 'CNG' ? 'kg' : 'L'})</label><input id="rdLitres" type="number" step="0.001" min="0" inputmode="decimal" placeholder="Optional"></div>
-        <div class="field rd-fuel-opt"><label>Price per unit (₹)</label><input id="rdPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Auto-calculated"></div>
-        <div class="field rd-fuel-opt"><label>Odometer (km)</label><input id="rdOdo" type="number" step="0.1" min="0" inputmode="decimal" placeholder="Current reading"></div>
-        <div class="field rd-fuel-opt"><label>Fuel station</label><input id="rdStation" value="BPCL" placeholder="BPCL"></div>
-        <div class="field rd-fuel-opt"><label>Location (optional)</label><input id="rdLoc" placeholder="City / highway"></div>
-        <div class="field field-span-2 rd-fuel-opt">
-          <div class="check-row">
-            <label class="check-chip"><input type="checkbox" id="rdFull"> Full tank</label>
-            <label class="check-chip"><input type="checkbox" id="rdLight"> Fuel light was on</label>
-            <label class="check-chip"><input type="checkbox" id="rdMissed"> Missed a previous fill-up</label>
-          </div>
-        </div>
-        <div class="field field-span-2 rd-fuel-opt"><label>Notes (optional)</label><textarea id="rdNotes" placeholder="Extra details..."></textarea></div>
-        <div class="field field-span-2 rd-fuel-opt"><label>Receipt photo (optional, compressed locally)</label><input id="rdReceipt" type="file" accept="image/*" capture="environment"></div>
-        <div class="field field-span-2"><button class="btn full" type="submit">Redeem points &amp; save</button></div>
-      </form>
-      <p class="sub" style="margin-top:8px">Redeemed fuel is included in vehicle mileage and volume stats without inflating your credit-card statement or earning new points.</p>
     </div>
 
     <div class="panel">
@@ -757,9 +722,6 @@ function renderCards() {
   el.querySelectorAll('[data-use-card]').forEach(b => b.addEventListener('click', () => {
     modals.openRefillModal(null, { paymentMethod: 'credit_card', cardId: b.dataset.useCard, amount: Number(b.dataset.useAmt) || '' });
   }));
-  el.querySelectorAll('[data-redeem-card]').forEach(b => b.addEventListener('click', () => {
-    modals.openRefillModal(null, { paymentMethod: 'reward_points', cardId: b.dataset.redeemCard });
-  }));
   el.querySelectorAll('[data-stmt-card]').forEach(b => b.addEventListener('click', () => {
     const card = cardById(b.dataset.stmtCard);
     if (card) modals.openStatementModal(card, b.dataset.stmtStart, Number(b.dataset.stmtSpend) || 0);
@@ -774,127 +736,6 @@ function renderCards() {
     await reloadAndRender();
     toast('Opening points updated');
   }));
-
-  // Wire full inline Redeem + Fuel form
-  const rdCardEl = el.querySelector('#rdCard');
-  const rdAvailEl = el.querySelector('#rdAvail');
-  const rdPtsEl = el.querySelector('#rdPts');
-  const rdValEl = el.querySelector('#rdVal');
-  const rdLitresEl = el.querySelector('#rdLitres');
-  const rdPriceEl = el.querySelector('#rdPrice');
-  const rdLogFuelEl = el.querySelector('#rdLogFuel');
-  const rdVehEl = el.querySelector('#rdVeh');
-  const rdFuelSubEl = el.querySelector('#rdFuelSub');
-  const rdFuelSubWrap = el.querySelector('#rdFuelSubWrap');
-  const rdQtyLabel = el.querySelector('#rdQtyLabel');
-
-  function syncRdCardAvail() {
-    if (!rdCardEl || !rdAvailEl) return;
-    const c = cardById(rdCardEl.value);
-    if (!c) return;
-    const w = pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c);
-    rdAvailEl.textContent = `Available: ${w.balance.toLocaleString('en-IN')} pts (≈ ${fmtMoney(w.value, 2)})`;
-  }
-  function syncRdFuelToggle() {
-    if (!rdLogFuelEl) return;
-    const show = rdLogFuelEl.checked;
-    el.querySelectorAll('.rd-fuel-opt').forEach(node => {
-      if (node.id === 'rdFuelSubWrap') {
-        const v = vehById(rdVehEl?.value);
-        const isDual = v && (v.fuelType === 'Petrol + CNG' || Boolean(v.secondFuel));
-        node.classList.toggle('hidden', !show || !isDual);
-      } else {
-        node.classList.toggle('hidden', !show);
-      }
-    });
-  }
-  function syncRdVehUnit() {
-    if (!rdVehEl || !rdQtyLabel) return;
-    const v = vehById(rdVehEl.value);
-    const isDual = v && (v.fuelType === 'Petrol + CNG' || Boolean(v.secondFuel));
-    rdFuelSubWrap?.classList.toggle('hidden', !rdLogFuelEl?.checked || !isDual);
-    const unit = isDual ? (rdFuelSubEl?.value === 'CNG' ? 'kg' : 'L') : (v?.fuelType === 'CNG' ? 'kg' : 'L');
-    rdQtyLabel.textContent = `Quantity (${unit})`;
-  }
-  function recalcRdFuel() {
-    const a = Number(rdValEl?.value), q = Number(rdLitresEl?.value), p = Number(rdPriceEl?.value);
-    if (a > 0 && q > 0) rdPriceEl.value = (a / q).toFixed(2);
-    else if (a > 0 && p > 0 && !rdLitresEl.value) rdLitresEl.value = (a / p).toFixed(3);
-  }
-  rdCardEl?.addEventListener('change', syncRdCardAvail);
-  rdLogFuelEl?.addEventListener('change', syncRdFuelToggle);
-  rdVehEl?.addEventListener('change', syncRdVehUnit);
-  rdFuelSubEl?.addEventListener('change', syncRdVehUnit);
-  rdPtsEl?.addEventListener('input', () => {
-    const pts = Math.floor(Number(rdPtsEl.value) || 0);
-    if (pts > 0) { rdValEl.value = (pts * REWARD_RULES.pointValue).toFixed(2); recalcRdFuel(); }
-  });
-  rdValEl?.addEventListener('input', recalcRdFuel);
-  rdLitresEl?.addEventListener('input', () => {
-    const a = Number(rdValEl.value), q = Number(rdLitresEl.value);
-    if (a > 0 && q > 0) rdPriceEl.value = (a / q).toFixed(2);
-  });
-  rdPriceEl?.addEventListener('input', () => {
-    const a = Number(rdValEl.value), p = Number(rdPriceEl.value);
-    if (a > 0 && p > 0) rdLitresEl.value = (a / p).toFixed(3);
-  });
-  syncRdCardAvail();
-
-  el.querySelector('#redeemForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const cardId = rdCardEl.value;
-    const pts = Math.floor(Number(rdPtsEl.value) || 0);
-    const card = cardById(cardId);
-    const wallet = pointsWalletStats(state.cardTransactions, state.rewardRedemptions, card);
-    if (pts < 1 || pts > wallet.balance) { toast(`Only ${wallet.balance.toLocaleString('en-IN')} points available`); return; }
-    const val = Number(rdValEl.value) || (pts * REWARD_RULES.pointValue);
-    const date = el.querySelector('#rdDate').value || todayISO();
-
-    if (rdLogFuelEl.checked && rdVehEl.value) {
-      const v = vehById(rdVehEl.value);
-      const isDual = v && (v.fuelType === 'Petrol + CNG' || Boolean(v.secondFuel));
-      const fuelSubtype = isDual ? rdFuelSubEl.value : (v?.fuelType === 'Diesel' ? 'Diesel' : v?.fuelType === 'CNG' ? 'CNG' : 'Petrol');
-      let receiptId = null;
-      const file = el.querySelector('#rdReceipt').files?.[0];
-      if (file) {
-        const saved = await compressAndSaveReceipt(file);
-        if (saved) receiptId = saved.id;
-      }
-      await saveFuelRefillAtomic({
-        vehicleId: rdVehEl.value,
-        date,
-        time: el.querySelector('#rdTime').value,
-        totalAmount: val,
-        litres: rdLitresEl.value === '' ? null : Number(rdLitresEl.value),
-        pricePerLitre: rdPriceEl.value === '' ? null : Number(rdPriceEl.value),
-        odometer: el.querySelector('#rdOdo').value === '' ? null : Number(el.querySelector('#rdOdo').value),
-        fuelSubtype,
-        fuelUnit: fuelSubtype === 'CNG' ? 'kg' : 'L',
-        isTankFull: el.querySelector('#rdFull').checked,
-        isFuelLightOn: el.querySelector('#rdLight').checked,
-        missedBefore: el.querySelector('#rdMissed').checked,
-        station: el.querySelector('#rdStation').value.trim() || 'BPCL',
-        location: el.querySelector('#rdLoc').value.trim(),
-        paymentMethod: 'reward_points',
-        cardId,
-        pointsRedeemed: pts,
-        notes: el.querySelector('#rdNotes').value.trim(),
-        receiptId,
-      });
-      await reloadAndRender();
-      toast(`Redeemed ${pts.toLocaleString('en-IN')} pts & logged fuel refill`);
-    } else {
-      await putOne('rewardRedemptions', {
-        id: uid('red'),
-        cardId,
-        points: pts,
-        date,
-        value: val,
-      });
-      await reloadAndRender();
-      toast('Redemption saved');
-    }
-  });
   el.querySelectorAll('[data-del-red]').forEach(b => b.addEventListener('click', () => {
     const rd = state.rewardRedemptions.find(x => x.id === b.dataset.delRed);
     if (!rd) return;

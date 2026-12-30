@@ -137,7 +137,11 @@ export function createModalController({ getState, refresh, toast }) {
           </div>
           <div class="field" id="rfCardWrap">
             <label id="rfCardLabel">Credit card</label>
-            <select id="rfCard">${cards.map(c => `<option value="${safeHtml(c.id)}" ${c.id === r.cardId ? 'selected' : ''}>${safeHtml(c.name)}</option>`).join('')}</select>
+            <select id="rfCard">${cards.map(c => {
+              const w = pointsWalletStats(st.cardTransactions, st.rewardRedemptions, c);
+              const restore = (existing && existing.paymentMethod === 'reward_points' && existing.cardId === c.id) ? (Number(existing.pointsRedeemed) || 0) : 0;
+              return `<option value="${safeHtml(c.id)}" data-name="${safeHtml(c.name)}" data-pts="${w.balance + restore}" ${c.id === r.cardId ? 'selected' : ''}>${safeHtml(c.name)}</option>`;
+            }).join('')}</select>
           </div>
           <div class="field hidden" id="rfPtsWrap">
             <label>Points redeemed</label>
@@ -211,6 +215,11 @@ export function createModalController({ getState, refresh, toast }) {
       amtLabel.textContent = isPts ? 'Fuel value (₹, auto from pts)' : 'Total amount (₹)';
       if (!existing) submitBtn.textContent = isPts ? 'Redeem & save refill' : 'Save refill';
       ptsEl.required = isPts;
+      cardEl.querySelectorAll('option').forEach(opt => {
+        const baseName = opt.dataset.name || opt.textContent;
+        const pts = Number(opt.dataset.pts) || 0;
+        opt.textContent = isPts ? `${baseName} (${pts.toLocaleString('en-IN')} pts)` : baseName;
+      });
 
       const amt = Number(amtEl.value) || 0;
       if (isPts) {
