@@ -49,6 +49,7 @@ let vehFilter = 'active';
 let fuelTab = 'refills'; // 'refills' | 'expenses'
 let fuelVehFilter = 'ALL';
 let fuelPeriodFilter = 'ALL';
+let cardsTab = 'cycles'; // 'cycles' | 'rewards'
 let txnFilters = { card: 'ALL', vehicle: 'ALL', kind: 'ALL', period: 'ALL', month: todayISO().slice(0, 7), from: '', to: '' };
 let remTab = 'reminders'; // 'reminders' | 'documents'
 let reportTab = 'overview'; // 'overview' | 'mileage' | 'cycles' | 'prices'
@@ -98,10 +99,16 @@ function updateNetworkBadge() {
 }
 
 function navigate(viewName) {
-  currentView = viewName;
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${viewName}`));
+  let target = viewName;
+  if (viewName === 'rewards') {
+    cardsTab = 'rewards';
+    target = 'cards';
+  }
+  currentView = target;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   document.querySelectorAll('#sidebarNav button[data-nav], #bottomNav button[data-nav]').forEach(b => {
-    b.classList.toggle('active', b.dataset.nav === viewName);
+    const match = (viewName === 'rewards') ? (b.dataset.nav === 'rewards') : (b.dataset.nav === target);
+    b.classList.toggle('active', match);
   });
   renderCurrentView();
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -249,6 +256,24 @@ function renderDashboard() {
           <div class="sub">${st.totalSpend > 0 ? `Period: ${fmtMoney(st.totalSpend)}` : 'No spend in period'}${allSt.costPerKm ? ` · ${fmtMoney(allSt.costPerKm, 2)}/km` : ''}</div>
         </div>`;
       }).join('') || `<div class="panel empty">${safeHtml(t('no_data'))}</div>`}
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <div class="row" style="margin-bottom:10px">
+        <div><b>🎁 ${safeHtml(t('rewards_wallet'))}</b><div class="sub">SBI BPCL Octane points carry forward across billing cycles</div></div>
+        <button class="btn secondary small" data-goto="rewards">${safeHtml(t('rewards_manage'))}</button>
+      </div>
+      <div class="grid-2">
+        ${state.creditCards.map(c => {
+          const w = pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c);
+          const cy = rewardStatsForCycle(state.cardTransactions, c);
+          return `<div class="metric-box" style="padding:11px 12px">
+            <div class="row"><small style="font-weight:620">${safeHtml(c.name)}</small><span class="pill">${cy.points.toLocaleString('en-IN')} / 2,500 cycle</span></div>
+            <strong style="font-size:19px;margin-top:4px">${w.balance.toLocaleString('en-IN')} pts <span class="sub" style="font-weight:500">(${fmtMoney(w.value)})</span></strong>
+            <div class="sub">Surcharge waiver: ${fmtMoney(cy.surcharge)} / ₹100</div>
+          </div>`;
+        }).join('')}
+      </div>
     </div>
 
     <div class="grid-2" style="margin-top:12px">
@@ -596,42 +621,97 @@ function renderCards() {
     </div>`;
   }).join('');
 
-  el.innerHTML = `
-    <div class="page-head">
-      <div><h2>${safeHtml(t('nav_cards'))}</h2><p class="sub">Combined cycle spend: ${fmtMoney(combinedSpend)} / ${fmtMoney(combinedBudget)} · ${combinedCount}/${combinedPlanned} eligible POS</p></div>
-      <div class="actions">
-        <button class="btn secondary small" id="addCardTxnBtn">＋ ${safeHtml(t('add_card_txn'))}</button>
-        <button class="btn small" data-action="open-refill">＋ ${safeHtml(t('add_fuel'))}</button>
-      </div>
+  const totalAvailPts = cards.reduce((s, c) => s + pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c).balance, 0);
+  const redemptionsSorted = [...state.rewardRedemptions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const rewardsHtml = `
+    <div class="grid-2">
+      ${cards.map(c => {
+        const w = pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c);
+        const cy = rewardStatsForCycle(state.cardTransactions, c);
+        const ptPct = Math.min(100, (cy.points / REWARD_RULES.pointsCap) * 100);
+        const surPct = Math.min(100, (cy.surcharge / REWARD_RULES.surchargeCycleCap) * 100);
+        return `<div class="panel">
+          <div class="row">
+            <div><b style="font-size:16px">${safeHtml(c.name)}</b><div class="sub">${safeHtml(cy.bounds.label)}</div></div>
+            <span class="pill">${fmtMoney(w.value)}</span>
+          </div>
+          <div style="font-size:26px;font-weight:760;margin:8px 0 2px" class="num">${w.balance.toLocaleString('en-IN')} <span class="sub" style="font-size:13px">pts available</span></div>
+          <div class="sub">Opening ${w.opening.toLocaleString('en-IN')} + Earned ${w.earned.toLocaleString('en-IN')} − Redeemed ${w.redeemed.toLocaleString('en-IN')}</div>
+          <div class="metric-strip" style="margin-top:12px">
+            <div class="metric-box"><small>Cycle points</small><strong>${cy.points.toLocaleString('en-IN')} / 2,500</strong></div>
+            <div class="metric-box"><small>Cycle waiver</small><strong>${fmtMoney(cy.surcharge)} / ₹100</strong></div>
+            <div class="metric-box"><small>Eligible POS</small><strong>${fmtMoney(cy.eligibleSpend)}</strong></div>
+          </div>
+          <div class="sub" style="margin-top:6px">Points cap (${Math.round(ptPct)}%)</div>
+          <div class="bar" style="margin:4px 0 8px"><i class="${ptPct >= 100 ? 'warn' : ''}" style="width:${ptPct}%"></i></div>
+          <div class="sub">Surcharge waiver cap (${Math.round(surPct)}%)</div>
+          <div class="bar" style="margin:4px 0 10px"><i style="width:${surPct}%;background:var(--amber)"></i></div>
+          <div class="row" style="gap:8px;align-items:flex-end">
+            <div class="field" style="flex:1;margin:0"><label>Opening points balance</label><input type="number" min="0" step="1" data-open-pts="${safeHtml(c.id)}" value="${w.opening}"></div>
+            <button class="btn secondary small" data-save-open="${safeHtml(c.id)}" style="min-height:44px">Update</button>
+          </div>
+        </div>`;
+      }).join('')}
     </div>
 
-    <div class="grid-2">${cardsHtml}</div>
-
     <div class="panel">
-      <div class="sec-title" style="margin-top:0"><h3>Reward points wallet</h3><span class="sub">Carries forward across cycles</span></div>
-      <div class="grid-2">
-        ${cards.map(c => {
-          const w = pointsWalletStats(state.cardTransactions, state.rewardRedemptions, c);
-          return `<div class="metric-box" style="padding:12px">
-            <b>${safeHtml(c.name)}</b>
-            <div style="font-size:22px;font-weight:760;margin:4px 0" class="num">${w.balance.toLocaleString('en-IN')} pts <span class="sub">(${fmtMoney(w.value)})</span></div>
-            <div class="sub">Opening ${w.opening.toLocaleString('en-IN')} + Earned ${w.earned.toLocaleString('en-IN')} − Redeemed ${w.redeemed.toLocaleString('en-IN')}</div>
-          </div>`;
-        }).join('')}
-      </div>
-      <hr class="sep">
-      <b style="font-size:13.5px">Record points redeemed for fuel</b>
+      <div class="sec-title" style="margin-top:0"><h3>Record points redeemed for fuel</h3><span class="sub">1 pt ≈ ₹0.25</span></div>
       <form id="redeemForm" class="form-grid" style="margin-top:8px">
         <div class="field"><label>Card</label><select id="rdCard">${cards.map(c => `<option value="${safeHtml(c.id)}">${safeHtml(c.name)}</option>`).join('')}</select></div>
-        <div class="field"><label>Points redeemed</label><input id="rdPts" type="number" min="1" step="1" required></div>
-        <div class="field"><label>Date</label><input id="rdDate" type="date" value="${todayISO()}"></div>
-        <div class="field"><label>Value (₹, optional)</label><input id="rdVal" type="number" min="0" step="0.25"></div>
+        <div class="field"><label>Points redeemed</label><input id="rdPts" type="number" min="1" step="1" inputmode="numeric" required placeholder="e.g. 500"></div>
+        <div class="field"><label>Redemption date</label><input id="rdDate" type="date" value="${todayISO()}"></div>
+        <div class="field"><label>Fuel value (₹, auto-estimated)</label><input id="rdVal" type="number" min="0" step="0.25" placeholder="e.g. 125"></div>
         <div class="field field-span-2"><button class="btn small" type="submit">Save redemption</button></div>
       </form>
+      <p class="sub" style="margin-top:8px">Points earned count direct SBI BPCL Octane POS transactions at BPCL stations only (RuPay UPI and non-fuel spends are excluded).</p>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title" style="margin-top:0"><h3>Redemption history</h3><span class="sub">${redemptionsSorted.length} record(s)</span></div>
+      ${redemptionsSorted.length ? redemptionsSorted.map(rd => {
+        const c = cardById(rd.cardId);
+        return `<div class="list-item">
+          <div class="list-main">
+            <div class="list-title">${safeHtml(c?.name || 'Card')} · ${Number(rd.points).toLocaleString('en-IN')} pts</div>
+            <div class="list-meta">${dateLabel(rd.date)}${rd.value ? ` · Value: ${fmtMoney(rd.value, 2)}` : ''}</div>
+          </div>
+          <div class="list-actions">
+            <button class="btn danger small" data-del-red="${safeHtml(rd.id)}">${safeHtml(t('delete'))}</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="empty">No redemptions recorded yet.</div>'}
     </div>
   `;
 
-  el.querySelector('#addCardTxnBtn').addEventListener('click', () => modals.openCardTxnModal());
+  el.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h2>${cardsTab === 'rewards' ? `🎁 ${safeHtml(t('nav_rewards'))}` : safeHtml(t('nav_cards'))}</h2>
+        <p class="sub">${cardsTab === 'rewards'
+          ? `Total available: ${totalAvailPts.toLocaleString('en-IN')} pts (${fmtMoney(totalAvailPts * REWARD_RULES.pointValue)})`
+          : `Combined cycle spend: ${fmtMoney(combinedSpend)} / ${fmtMoney(combinedBudget)} · ${combinedCount}/${combinedPlanned} eligible POS`}</p>
+      </div>
+      <div class="actions">
+        <div class="tabs" id="cardsSubTabs">
+          <button class="${cardsTab === 'cycles' ? 'active' : ''}" data-ct="cycles">${safeHtml(t('tab_cards_cycles'))}</button>
+          <button class="${cardsTab === 'rewards' ? 'active' : ''}" data-ct="rewards">🎁 ${safeHtml(t('tab_rewards_points'))}</button>
+        </div>
+        ${cardsTab === 'cycles' ? `<button class="btn secondary small" id="addCardTxnBtn">＋ ${safeHtml(t('add_card_txn'))}</button>` : ''}
+        <button class="btn small" data-action="open-refill">＋ ${safeHtml(t('add_fuel'))}</button>
+      </div>
+    </div>
+    ${cardsTab === 'cycles' ? `<div class="grid-2">${cardsHtml}</div>` : rewardsHtml}
+  `;
+
+  el.querySelectorAll('#cardsSubTabs button').forEach(b => b.addEventListener('click', () => {
+    cardsTab = b.dataset.ct;
+    document.querySelectorAll('#sidebarNav button[data-nav]').forEach(nb => {
+      nb.classList.toggle('active', nb.dataset.nav === (cardsTab === 'rewards' ? 'rewards' : 'cards'));
+    });
+    renderCards();
+  }));
+  el.querySelector('#addCardTxnBtn')?.addEventListener('click', () => modals.openCardTxnModal());
   el.querySelectorAll('[data-use-card]').forEach(b => b.addEventListener('click', () => {
     modals.openRefillModal(null, { paymentMethod: 'credit_card', cardId: b.dataset.useCard, amount: Number(b.dataset.useAmt) || '' });
   }));
@@ -639,7 +719,23 @@ function renderCards() {
     const card = cardById(b.dataset.stmtCard);
     if (card) modals.openStatementModal(card, b.dataset.stmtStart, Number(b.dataset.stmtSpend) || 0);
   }));
-  el.querySelector('#redeemForm').addEventListener('submit', async (e) => {
+  el.querySelectorAll('[data-save-open]').forEach(b => b.addEventListener('click', async () => {
+    const card = cardById(b.dataset.saveOpen);
+    const input = el.querySelector(`[data-open-pts="${b.dataset.saveOpen}"]`);
+    if (!card || !input) return;
+    card.openingPoints = Math.max(0, Math.floor(Number(input.value) || 0));
+    card.updatedAt = new Date().toISOString();
+    await putOne('creditCards', card);
+    await reloadAndRender();
+    toast('Opening points updated');
+  }));
+  const rdPtsEl = el.querySelector('#rdPts');
+  const rdValEl = el.querySelector('#rdVal');
+  rdPtsEl?.addEventListener('input', () => {
+    const pts = Math.floor(Number(rdPtsEl.value) || 0);
+    if (pts > 0) rdValEl.value = (pts * REWARD_RULES.pointValue).toFixed(2);
+  });
+  el.querySelector('#redeemForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const cardId = el.querySelector('#rdCard').value;
     const pts = Math.floor(Number(el.querySelector('#rdPts').value) || 0);
@@ -651,11 +747,16 @@ function renderCards() {
       cardId,
       points: pts,
       date: el.querySelector('#rdDate').value || todayISO(),
-      value: Number(el.querySelector('#rdVal').value) || 0,
+      value: Number(el.querySelector('#rdVal').value) || (pts * REWARD_RULES.pointValue),
     });
     await reloadAndRender();
     toast('Redemption saved');
   });
+  el.querySelectorAll('[data-del-red]').forEach(b => b.addEventListener('click', async () => {
+    await deleteOne('rewardRedemptions', b.dataset.delRed);
+    await reloadAndRender();
+    toast('Redemption deleted');
+  }));
 }
 
 // ── 5. Transactions (Unified Credit-Card Ledger) ─────────────────────────────

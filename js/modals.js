@@ -38,6 +38,7 @@ export function createModalController({ getState, refresh, toast }) {
     openSheet(`
       <div class="sheet-head"><h2>${safeHtml(t('nav_more'))}</h2><button class="btn secondary small" data-close>${safeHtml(t('close'))}</button></div>
       <div class="more-grid">
+        <button class="more-tile" data-go="rewards"><span>🎁</span>${safeHtml(t('nav_rewards'))}</button>
         <button class="more-tile" data-go="transactions"><span>▤</span>${safeHtml(t('nav_transactions'))}</button>
         <button class="more-tile" data-go="reports"><span>▥</span>${safeHtml(t('nav_reports'))}</button>
         <button class="more-tile" data-go="reminders"><span>🔔</span>${safeHtml(t('nav_reminders'))}</button>
