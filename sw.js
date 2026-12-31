@@ -1,5 +1,5 @@
 /* Fuel & Card Tracker Service Worker: network-first HTML, offline shell fallback. NEVER clears IndexedDB. */
-const CACHE_NAME = 'fuel-card-tracker-shell-v4';
+const CACHE_NAME = 'fuel-card-tracker-shell-v5';
 const SHELL = [
   './',
   './index.html',
@@ -12,7 +12,9 @@ const SHELL = [
   './js/backup.js',
   './js/charts.js',
   './js/i18n.js',
+  './js/icons.js',
   './js/modals.js',
+  './icons/favicon-32.png',
   './icons/icon-96.png',
   './icons/icon-144.png',
   './icons/icon-192.png',

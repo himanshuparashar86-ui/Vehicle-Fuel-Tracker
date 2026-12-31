@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0f1414" id="metaThemeColor">
+  <meta name="theme-color" content="#0a1010" id="metaThemeColor">
   <meta name="description" content="Fuel & Card Tracker — offline-first PWA combining vehicle fuel logs, mileage tracking, reminders, and SBI BPCL Octane credit-card billing cycles.">
   <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <title>Fuel &amp; Card Tracker</title>
@@ -17,42 +18,46 @@
     <div class="brand">
       <img src="./icons/icon-192.png" alt="Fuel & Card Tracker">
       <div class="brand-text">
-        <h1 data-i18n="app_name">Fuel &amp; Card Tracker</h1>
-        <p data-i18n="app_sub">Vehicles · Fuel · SBI Cards</p>
+        <h1 data-i18n="app_name">Fuel &amp; Card</h1>
+        <p data-i18n="app_sub">Vehicles · Fuel · Cards</p>
       </div>
     </div>
-    <button class="btn full" data-action="open-refill">＋ <span data-i18n="add_fuel">Add Fuel</span></button>
+    <button class="btn primary-cta full" data-action="open-refill">
+      <svg class="svg-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span data-i18n="add_fuel">Add Fuel</span>
+    </button>
     <nav class="sidebar-nav" id="sidebarNav">
-      <button data-nav="dashboard" class="active"><span class="nav-ico">⌂</span><span data-i18n="nav_dashboard">Dashboard</span></button>
-      <button data-nav="vehicles"><span class="nav-ico">🚗</span><span data-i18n="nav_vehicles">Vehicles</span></button>
-      <button data-nav="fuel"><span class="nav-ico">⛽</span><span data-i18n="nav_fuel">Fuel Log</span></button>
-      <button data-nav="cards"><span class="nav-ico">💳</span><span data-i18n="nav_cards">Credit Cards</span></button>
-      <button data-nav="rewards"><span class="nav-ico">🎁</span><span data-i18n="nav_rewards">Rewards</span></button>
-      <button data-nav="transactions"><span class="nav-ico">▤</span><span data-i18n="nav_transactions">Transactions</span></button>
-      <button data-nav="reports"><span class="nav-ico">▥</span><span data-i18n="nav_reports">Reports</span></button>
-      <button data-nav="reminders"><span class="nav-ico">🔔</span><span data-i18n="nav_reminders">Reminders</span></button>
-      <button data-nav="settings"><span class="nav-ico">⚙</span><span data-i18n="nav_settings">Settings</span></button>
+      <button data-nav="dashboard" class="active"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg></span><span data-i18n="nav_dashboard">Dashboard</span></button>
+      <button data-nav="fuel"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v15"/><path d="M2 21h15"/><path d="M7 9h5"/><path d="M15 9h1.5a2 2 0 0 1 2 2v6.5a1.5 1.5 0 0 0 3 0V11l-2.5-3"/></svg></span><span data-i18n="nav_fuel">Fuel Log</span></button>
+      <button data-nav="cards"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span><span data-i18n="nav_cards">Credit Cards</span></button>
+      <button data-nav="rewards"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><rect x="2" y="7" width="20" height="5" rx="1"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></span><span data-i18n="nav_rewards">Rewards</span></button>
+      <button data-nav="vehicles"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><path d="M5 12h14"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg></span><span data-i18n="nav_vehicles">Vehicles</span></button>
+      <div class="nav-sep"></div>
+      <button data-nav="transactions"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg></span><span data-i18n="nav_transactions">Transactions</span></button>
+      <button data-nav="reports"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg></span><span data-i18n="nav_reports">Reports</span></button>
+      <button data-nav="reminders"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span data-i18n="nav_reminders">Reminders</span></button>
+      <button data-nav="settings"><span class="nav-ico"><svg class="svg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span data-i18n="nav_settings">Settings</span></button>
     </nav>
     <div class="sidebar-footer">
-      <div class="row">
-        <button class="btn secondary small" style="flex:1" id="sideThemeBtn" data-action="toggle-theme">☀ Light</button>
-        <button class="btn secondary small" style="flex:1" id="sideLangBtn" data-action="toggle-lang">हिं / EN</button>
+      <div class="footer-status"><span id="sideNetworkStatus" class="status-dot">Online</span></div>
+      <div class="row" style="gap:6px">
+        <button class="btn ghost small" style="flex:1;justify-content:flex-start" id="sideThemeBtn" data-action="toggle-theme">Light</button>
+        <button class="btn ghost small" style="flex:0 0 auto" id="sideLangBtn" data-action="toggle-lang">हिं / EN</button>
       </div>
     </div>
   </aside>
 
-  <!-- Sticky Topbar -->
+  <!-- Mobile Topbar (hidden clutter on desktop) -->
   <header class="topbar">
     <div class="brand">
       <img src="./icons/icon-192.png" alt="Fuel & Card Tracker">
       <div class="brand-text">
-        <h1 data-i18n="app_name">Fuel &amp; Card Tracker</h1>
-        <p data-i18n="app_sub">Vehicles · Fuel · SBI Cards</p>
+        <h1 data-i18n="app_name">Fuel &amp; Card</h1>
       </div>
     </div>
     <div class="topbar-right">
-      <span id="networkStatus" class="status-dot">Checking…</span>
-      <button class="icon-btn" data-action="toggle-theme" title="Toggle theme" aria-label="Toggle theme" id="topThemeBtn">☀</button>
+      <span id="networkStatus" class="status-dot">Online</span>
+      <button class="icon-btn" data-action="toggle-theme" title="Toggle theme" aria-label="Toggle theme" id="topThemeBtn"></button>
       <button class="icon-btn" data-action="toggle-lang" title="Toggle language" aria-label="Toggle language" id="topLangBtn">अ</button>
     </div>
   </header>
@@ -73,11 +78,11 @@
 
   <!-- Mobile Bottom Nav -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation">
-    <button data-nav="dashboard" class="active"><span class="nav-ico">⌂</span><span data-i18n="nav_dashboard">Dashboard</span></button>
-    <button data-nav="fuel"><span class="nav-ico">⛽</span><span data-i18n="nav_fuel">Fuel</span></button>
-    <button data-nav="cards"><span class="nav-ico">💳</span><span data-i18n="nav_cards">Cards</span></button>
-    <button data-nav="vehicles"><span class="nav-ico">🚗</span><span data-i18n="nav_vehicles">Vehicles</span></button>
-    <button data-action="open-more"><span class="nav-ico">☰</span><span data-i18n="nav_more">More</span></button>
+    <button data-nav="dashboard" class="active"><span class="nav-ico"><svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg></span><span data-i18n="nav_dashboard">Home</span></button>
+    <button data-nav="fuel"><span class="nav-ico"><svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v15"/><path d="M2 21h15"/><path d="M7 9h5"/><path d="M15 9h1.5a2 2 0 0 1 2 2v6.5a1.5 1.5 0 0 0 3 0V11l-2.5-3"/></svg></span><span data-i18n="nav_fuel">Fuel</span></button>
+    <button data-nav="cards"><span class="nav-ico"><svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span><span data-i18n="nav_cards">Cards</span></button>
+    <button data-nav="vehicles"><span class="nav-ico"><svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><path d="M5 12h14"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg></span><span data-i18n="nav_vehicles">Vehicles</span></button>
+    <button data-action="open-more"><span class="nav-ico"><svg class="svg-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></span><span data-i18n="nav_more">More</span></button>
   </nav>
 
   <!-- Reusable Modal Container -->
